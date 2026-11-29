@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能排课系统 - 学校教务排课管理平台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 顶部应用标题栏与导航Steps -->
+  <header class="app-header">
+    <div class="brand-area">
+      <div class="crystal-logo" title="智能排课系统">💎</div>
+      <div class="brand-text">
+        <h1>智能排课系统 <span class="version-tag">v14.0 专业版</span></h1>
+        <span class="project-file-label" id="projectFileName">当前方案：2027学年全校排课方案.yqd</span>
+      </div>
+    </div>
+
+    <!-- 四大步骤导航切页 -->
+    <nav class="step-tabs" id="mainStepTabs">
+      <button class="step-tab active" data-tab="tab-classes" onclick="switchMainTab('tab-classes')">
+        <span class="step-num">1</span>
+        <span class="step-label">班级管理</span>
+      </button>
+      <button class="step-tab" data-tab="tab-schedule" onclick="switchMainTab('tab-schedule')">
+        <span class="step-num">2</span>
+        <span class="step-label">上课时间配置</span>
+      </button>
+      <button class="step-tab" data-tab="tab-subjects" onclick="switchMainTab('tab-subjects')">
+        <span class="step-num">3</span>
+        <span class="step-label">各班学科与条件</span>
+      </button>
+      <button class="step-tab" data-tab="tab-teachers" onclick="switchMainTab('tab-teachers')">
+        <span class="step-num">4</span>
+        <span class="step-label">任课教师与条件</span>
+      </button>
+      <button class="step-tab" data-tab="tab-timetable" onclick="switchMainTab('tab-timetable')">
+        <span class="step-num">5</span>
+        <span class="step-label">自动排课与手动调课</span>
+      </button>
+      <button class="step-tab" data-tab="tab-export" onclick="switchMainTab('tab-export')">
+        <span class="step-num">6</span>
+        <span class="step-label">汇出课表与节数表</span>
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <button class="top-btn" onclick="saveToLocalStorage(true)" title="保存当前所有配置">
+        💾 保存
+      </button>
+      <button class="top-btn" style="background:#059669;border-color:#047857;color:#fff;font-weight:700;" onclick="openBackupManagerModal()" title="系统备份与还原中心（支持快照备份、定期备份文件下载与还原，满足一整年排课与调课需求）">
+        🛡️ 备份中心 (<span id="backupCountBadge">0</span>)
+      </button>
+      <button class="top-btn" onclick="exportProjectJson()" title="导出排课工程文件 (.json/.yqd)">
+        📤 导出方案
+      </button>
+      <label class="top-btn" title="导入排课工程文件">
+        📥 导入方案
+        <input type="file" id="importProjectInput" accept=".json,.yqd" style="display:none" onchange="importProjectJson(event)" />
+      </label>
+      <button class="top-btn top-btn-reset" onclick="resetToDefaultDemo()" title="恢复为系统预设版本（保留1班级管理与2上课时间配置，清空3各班学科与4任课教师内容）">
+        🔄 恢复系统预设
+      </button>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="app-main">
+    <!-- ==================== 第1部分：年级与班级管理 ==================== -->
+    <section id="tab-classes" class="tab-panel active">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="openAddGradeModal()">
+            <span class="icon">➕</span> 增级
+          </button>
+          <button class="tool-btn tool-btn-compact" onclick="quickAddGrade()" title="快速在末尾新增一个年级">
+            ..
+          </button>
+          <div class="split-btn-wrap">
+            <button class="tool-btn" onclick="openAddClassModal()">
+              <span class="icon">🏫</span> 增班
+            </button>
+            <button class="tool-btn tool-btn-dropdown" onclick="quickAddClassToSelectedGrade()" title="直接向当前选中年级新增1个班">
+              ▾
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn tool-btn-danger" onclick="deleteSelectedGrade()">
+            <span class="icon">🗑️</span> 删级
+          </button>
+          <button class="tool-btn tool-btn-danger" onclick="deleteSelectedClass()">
+            <span class="icon">🗑️</span> 删班
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="dropdown-wrap">
+            <button class="tool-btn" onclick="toggleDropdown('gradeNamingMenu')">
+              填充级名称 ▾
+            </button>
+            <div id="gradeNamingMenu" class="dropdown-menu">
+              <div class="dropdown-item" onclick="applyGradeNamingPreset(['J1','J2','J3','S1','S2','S3'])">独中代码 (J1~J3, S1~S3)</div>
+              <div class="dropdown-item" onclick="applyGradeNamingPreset(['初一','初二','初三','高一','高二','高三'])">中学中文 (初一~初三, 高一~高三)</div>
+              <div class="dropdown-item" onclick="applyGradeNamingPreset(['七年级','八年级','九年级','高一','高二','高三'])">九年一贯+高中 (七年级~高三)</div>
+              <div class="dropdown-item" onclick="applyGradeNamingPreset(['一年级','二年级','三年级','四年级','五年级','六年级'])">小学 (一年级~六年级)</div>
+              <div class="dropdown-divider"></div>
+              <div class="dropdown-item" onclick="openCustomGradeNamingModal()">自定义批量级名称...</div>
+            </div>
+          </div>
+
+          <button class="tool-btn" onclick="openFillClassNamesModal()">
+            填充班名称..
+          </button>
+          <button class="tool-btn" id="btnUndoClass" onclick="undoClassHistory()" disabled>
+            撤消填充班级
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="moveSelectedGrade(-1)">
+            ↑上移年级
+          </button>
+          <button class="tool-btn" onclick="moveSelectedGrade(1)">
+            下移年级↓
+          </button>
+        </div>
+
+        <div class="toolbar-hint">
+          💡 提示：单击可选择级或班；<strong>双击级名称或班名称</strong>可直接改名，也可自由增删每一级每一班的数量。
+        </div>
+      </div>
+
+      <div class="section-dark-bar">
+        <span id="classCountBanner">班级管理（共26班）</span>
+        <span class="selected-status-text" id="classSelectionStatus">当前选中：J1</span>
+      </div>
+
+      <div class="class-management-canvas" id="classManagementCanvas">
+        <!-- 动态渲染年级与班级卡片 -->
+      </div>
+    </section>
+
+    <!-- ==================== 第2部分：上课时间配置 ==================== -->
+    <section id="tab-schedule" class="tab-panel">
+      <div class="schedule-layout">
+        <!-- 左侧控制栏 -->
+        <aside class="schedule-sidebar">
+          <div class="sidebar-box">
+            <div class="sidebar-box-header">针对范围设置免任课 / 锁定时段</div>
+            <div class="scope-tree" id="scheduleScopeTree">
+              <!-- 动态渲染全校 -> 年级 -> 班级树 -->
+            </div>
+          </div>
+
+          <div class="sidebar-box">
+            <div class="sidebar-box-header">上课天数</div>
+            <div class="days-checklist" id="daysChecklist">
+              <!-- 星期一 ~ 星期日 -->
+            </div>
+          </div>
+
+          <div class="sidebar-box">
+            <div class="sidebar-box-header">每天节数与时段配置</div>
+            <div class="period-counts-form" id="periodCountsForm">
+              <!-- 上午/下午/晚上节数调节 + 节次时间 & 公共时段按钮 -->
+            </div>
+          </div>
+        </aside>
+
+        <!-- 右侧时间表网格 -->
+        <div class="schedule-main">
+          <div class="toolbar schedule-toolbar">
+            <div class="toolbar-group">
+              <button class="tool-btn" onclick="toggleScheduleOrientation()">
+                🔄 表格方向 (<span id="orientationLabel">横排：星期×节次</span>)
+              </button>
+              <button class="tool-btn" onclick="openPeriodTimeModal()">
+                ⏰ 节次时间与命名管理...
+              </button>
+              <button class="tool-btn" onclick="openPublicSlotModal()">
+                📌 公共时段与年纪差异下课配置...
+              </button>
+            </div>
+
+            <div class="toolbar-group brush-group">
+              <span class="brush-title">快速点选/涂抹工具：</span>
+              <button class="brush-btn active" data-brush="inspect" onclick="setScheduleBrush('inspect')">
+                👆 点击编辑单格
+              </button>
+              <button class="brush-btn" data-brush="normal" onclick="setScheduleBrush('normal')">
+                🟩 设为正常上课
+              </button>
+              <button class="brush-btn" data-brush="lock" onclick="setScheduleBrush('lock')">
+                🟥 锁定固定课(晨读/周会/联课)
+              </button>
+              <button class="brush-btn" data-brush="break" onclick="setScheduleBrush('break')">
+                🟫 设为本级/本班下课
+              </button>
+              <button class="brush-btn" data-brush="noclass" onclick="setScheduleBrush('noclass')">
+                ⛔ 设为无课/放学
+              </button>
+            </div>
+          </div>
+
+          <div class="schedule-scope-banner" id="scheduleScopeBanner">
+            当前配置范围：<strong>全校 (共26班)</strong> — <span>点击任意表头可修改节次名称与时间；点击表格单元格可锁定全校统一课程或调整不同年级下课时间</span>
+          </div>
+
+          <div class="timetable-scroll-wrap" id="timetableScrollWrap">
+            <!-- 动态渲染时间配制网格（还原图2的分段式彩色课表！） -->
+          </div>
+
+          <div class="schedule-legend">
+            <span class="legend-item"><i class="swatch swatch-blue"></i> 第一段正课 (1~3节)</span>
+            <span class="legend-item"><i class="swatch swatch-green"></i> 第二段正课 (4~7节)</span>
+            <span class="legend-item"><i class="swatch swatch-orange"></i> 第三段正课 (8~12节)</span>
+            <span class="legend-item"><i class="swatch swatch-red"></i> 锁定统一课 / 晨读 / 联课 / 无课</span>
+            <span class="legend-item"><i class="swatch swatch-brown"></i> 各班/各年级不一样 (如初高中错峰下课)</span>
+            <span class="legend-item"><i class="swatch swatch-gray"></i> 全校课间下课 / 休息分隔时段</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 第3部分：各班学科课时与上课条件 ==================== -->
+    <section id="tab-subjects" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="openAddSubjectModal()">
+            ➕ 添加科目
+          </button>
+          <button class="tool-btn tool-btn-danger" onclick="deleteSelectedSubject()">
+            🗑️ 删除科目
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn tool-btn-compact" onclick="moveSelectedSubject(-999)" title="移到最顶部">⏫</button>
+          <button class="tool-btn" onclick="moveSelectedSubject(-1)">^ 上移一行</button>
+          <button class="tool-btn" onclick="moveSelectedSubject(1)">v 下移一行</button>
+          <button class="tool-btn tool-btn-compact" onclick="moveSelectedSubject(999)" title="移到最底部">⏬</button>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="dropdown-wrap">
+            <button class="tool-btn" onclick="toggleDropdown('subjectShortNameMenu')">
+              自动填充科目简称 ▾
+            </button>
+            <div id="subjectShortNameMenu" class="dropdown-menu">
+              <div class="dropdown-item" onclick="autoFillSubjectShortNames('first')">取科目名称第1个字/首词</div>
+              <div class="dropdown-item" onclick="autoFillSubjectShortNames('two')">取科目名称前2个字</div>
+              <div class="dropdown-item" onclick="autoFillSubjectShortNames('full')">与科目全称相同</div>
+            </div>
+          </div>
+
+          <button class="tool-btn" onclick="toggleExpandAllGradesInSubjects()">
+            <span id="expandAllGradesBtnText">📂 展开/切换年级分班明细</span>
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn tool-btn-primary" onclick="openPrepLessonManagerModal()">
+            📚 备课节设定与冲堂检查 (<span id="prepStatusBadgeSub">检查中</span>)
+          </button>
+          <button class="tool-btn tool-btn-primary" onclick="openSkillCourseManagerModal()">
+            🛠️ 技能课(整级打散/多师)配置
+          </button>
+          <button class="tool-btn" onclick="importSubjectsCsvModal()">
+            🟧 导入数据
+          </button>
+          <button class="tool-btn" onclick="exportSubjectsCsv()">
+            🟩 导出数据
+          </button>
+        </div>
+      </div>
+
+      <div class="subjects-split-layout">
+        <!-- 左侧：各年级/各班科目课时表 -->
+        <div class="subjects-table-pane">
+          <div class="subjects-table-container" id="subjectsTableContainer">
+            <!-- 动态渲染科目×年级（及展开的分班）表格 + 底部节数合计与课时容量 -->
+          </div>
+        </div>
+
+        <!-- 右侧：学科上课条件与排课规则面板 -->
+        <aside class="subject-conditions-pane">
+          <div class="conditions-header">
+            <span id="currentSubjectConditionTitle">学科上课条件：华文</span>
+            <button class="btn-mini-popup" onclick="openSubjectConditionModal()">⚙️ 弹出预设窗口</button>
+          </div>
+          <div class="conditions-body" id="subjectConditionsBody">
+            <!-- 动态渲染当前选中学科的排课条件（连堂2节、不连节、下课后第一节禁排、指定上课地点、尽量/不排/一定排网格） -->
+          </div>
+          <div class="conditions-footer" onclick="openSubjectConditionModal()">
+            可弹出预设窗口进行更详细的分班/分年级条件设置 ↗
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 第4部分：教师名单、任课配置与教师条件 ==================== -->
+    <section id="tab-teachers" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button class="tool-btn" id="btnTeacherViewToggle" onclick="toggleTeacherPerspective()">
+            👨‍🏫 教师视角
+          </button>
+          <label class="tool-checkbox-label">
+            <input type="checkbox" id="chkShowLessonCount" checked onchange="toggleShowLessonCount(this.checked)" />
+            显示节数
+          </label>
+          <button class="tool-btn tool-btn-primary" onclick="openTeacherRosterModal()">
+            👥 教师名单与上课条件 (<span id="teacherTotalBadge">0</span>人)
+          </button>
+          <button class="tool-btn tool-btn-primary" onclick="openDutyRulesModal()">
+            🎖️ 职务与节数上下限设置
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn tool-btn-primary" id="btnPrepCheckInTeacherTab" onclick="openPrepLessonManagerModal()">
+            📚 备课冲堂检查 (<span id="prepStatusBadgeTeacher">0冲堂</span>)
+          </button>
+          <button class="tool-btn tool-btn-primary" onclick="openSkillCourseManagerModal()">
+            🛠️ 技能课(打散多师)配置
+          </button>
+          <button class="tool-btn tool-btn-primary" onclick="openCombinedClassesModal()">
+            🔗 合班课管理 (<span id="combinedGroupCountBadge">0</span>组)
+          </button>
+          <button class="tool-btn" onclick="openBatchAssignTeacherModal()">
+            ⚡ 批量任课配置
+          </button>
+          <button class="tool-btn" onclick="exportTeachingAssignmentsCsv()">
+            📗 导出任课表
+          </button>
+        </div>
+
+        <div class="toolbar-group filter-bar-inline">
+          <label>年级筛选：</label>
+          <select id="teacherMatrixGradeFilter" onchange="renderTeacherAssignmentView()">
+            <option value="ALL">全部年级 (26班)</option>
+          </select>
+          <label>高亮/查找教师：</label>
+          <select id="teacherHighlightSelect" onchange="highlightTeacherInMatrix(this.value)">
+            <option value="">-- 全部教师 --</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 备课冲堂实时自动检查提醒横幅 -->
+      <div id="prepConflictBannerBar" class="prep-conflict-banner-bar" style="display:none;"></div>
+
+      <!-- 主体视图：科目×全校班级 任课矩阵（或教师视角列表） -->
+      <div class="teacher-assignment-workspace">
+        <div class="teacher-matrix-container" id="teacherMatrixContainer">
+          <!-- 动态渲染 科目 × 班级 任课矩阵 -->
+        </div>
+
+        <!-- 右侧/底部折叠式：当前选中教师的负荷与上课条件快览 -->
+        <aside class="teacher-quick-inspector" id="teacherQuickInspector">
+          <!-- 动态渲染教师名单快选、课时统计与教师个人排课条件设置 -->
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 第5部分：自动排课与手动拖移调课 (100%还原新上传图1、图2) ==================== -->
+    <section id="tab-timetable" class="tab-panel">
+      <!-- 第一行：主工具栏（查找教师/班级、前后翻页、撤消重做、锁定解锁、分布、自动排课） -->
+      <div class="toolbar tt-top-bar-1">
+        <div class="toolbar-group">
+          <button class="tool-btn" style="background:#16a34a;color:#fff;border-color:#15803d;font-weight:700;" onclick="runFullAutoSchedule(true)">
+            ⚡ 开始自动排课
+          </button>
+          <select id="ttViewModeSelect" class="form-select" style="height:30px;padding:0 8px;font-weight:600;" onchange="onTimetableViewModeChange(this.value)">
+            <option value="teacher">👨‍🏫 教师课表视角</option>
+            <option value="class">🏫 班级课表视角</option>
+          </select>
+        </div>
+
+        <div class="toolbar-group">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:4px;">
+              <span style="font-size:11.5px;color:#475569;">查找:</span>
+              <input type="text" id="ttSearchInput" class="form-input" style="width:118px;height:22px;padding:0 6px;font-size:11.5px;"
+                     placeholder="输入名称或首字母" oninput="onTimetableSearchInput(this.value)" />
+            </div>
+            <div style="display:flex;align-items:center;gap:3px;">
+              <select id="ttTargetSelect" class="form-select" style="width:130px;height:24px;padding:0 4px;font-size:12px;font-weight:600;"
+                      onchange="selectTimetableTarget(this.value)">
+              </select>
+              <button class="tool-btn tool-btn-compact" style="height:24px;padding:0 6px;" onclick="stepTimetableTarget(-1)" title="上一位">◀</button>
+              <button class="tool-btn tool-btn-compact" style="height:24px;padding:0 6px;" onclick="stepTimetableTarget(1)" title="下一位">▶</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="stepTimetableTarget(-1)">
+            <span style="color:#16a34a;font-weight:700;">⬅</span> 前页
+          </button>
+          <button class="tool-btn" onclick="stepTimetableTarget(1)">
+            后页 <span style="color:#64748b;font-weight:700;">➡</span>
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn" id="btnTtUndo" onclick="undoTimetableAdjust()" disabled>
+            <span style="color:#dc2626;">↩</span> 撤消
+          </button>
+          <button class="tool-btn" id="btnTtRedo" onclick="redoTimetableAdjust()" disabled>
+            重做 <span style="color:#94a3b8;">↪</span>
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="lockSelectedOrCurrentTimetableSlot(true)" title="锁定选中的课节（锁定后其他课拖入时会提示“会影响已锁定的...”）">
+            🟧🔒 锁定课节
+          </button>
+          <button class="tool-btn" onclick="lockSelectedOrCurrentTimetableSlot(false)" title="解锁选中的课节">
+            🟩🔓 解锁课节
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="tool-btn" onclick="openScheduleAuditReportModal()">
+            📊 分布与排课体检 (<span id="ttAuditBadge">未排课</span>)
+          </button>
+          <button class="tool-btn tool-btn-primary" style="background:#059669;border-color:#047857;" onclick="switchMainTab('tab-export')">
+            🖨️ 导出打印▲
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：表格方向、显示内容、透明课表滑块、显示调动情况 (还原图1/图2第二行) -->
+      <div class="tt-top-bar-2">
+        <div class="tt-opt-group">
+          <span>🔄 表格方向：</span>
+          <label class="tt-radio-lbl">
+            <input type="radio" name="ttDirRadio" value="row" checked onchange="setTimetableAdjustDirection('row')" />
+            每天一行
+          </label>
+          <label class="tt-radio-lbl">
+            <input type="radio" name="ttDirRadio" value="col" onchange="setTimetableAdjustDirection('col')" />
+            每天一列
+          </label>
+        </div>
+
+        <div class="tt-opt-group">
+          <span>显示内容：</span>
+          <label class="tt-radio-lbl">
+            <input type="checkbox" id="chkTtShowSubject" checked onchange="updateTimetableDisplayOpts()" />
+            显示科目
+          </label>
+          <label class="tt-radio-lbl">
+            <input type="checkbox" id="chkTtShowClass" checked onchange="updateTimetableDisplayOpts()" />
+            显示班级/教师
+          </label>
+        </div>
+
+        <div class="tt-opt-group">
+          <label class="tt-radio-lbl">
+            <input type="checkbox" id="chkTtTransparentDrag" checked onchange="updateTimetableDisplayOpts()" />
+            显示拖动的透明课表
+          </label>
+          <span>透明度:</span>
+          <input type="range" id="rangeTtDragOpacity" min="35" max="100" value="85" style="width:76px;accent-color:#1e6fff;"
+                 oninput="updateTimetableDisplayOpts()" />
+        </div>
+
+        <div class="tt-opt-group">
+          <label class="tt-radio-lbl">
+            <input type="checkbox" id="chkTtShowModified" checked onchange="updateTimetableDisplayOpts()" />
+            显示调动情况
+          </label>
+        </div>
+
+        <div class="tt-opt-group" style="margin-left:auto;color:#1e40af;font-weight:600;" id="ttLiveRuleBanner">
+          💡 鼠标按住框内课节可拖移到任意课时或下方「课程暂放区」；悬停在任何课时上会自动提示冲堂、锁定、备课节及连上4节检测
+        </div>
+      </div>
+
+      <!-- 中部三栏主工作区：左侧主课表 + 右侧关联班级微型课表栏 + 最右侧「被调动的表」 -->
+      <div class="tt-workspace-split">
+        <!-- 左：三段式立体卡片主课表 -->
+        <div class="tt-main-stage-wrap" id="ttMainStageWrap">
+          <!-- 动态渲染 3段式立体卡片课表 (林建进 24节 / 美琴 22节 ...) -->
+        </div>
+
+        <!-- 中右：关联班级的微型周课表纵向列表 (还原图1/图2右侧 J1S, J1D, J2R, J2C, S2X文) -->
+        <aside class="tt-mini-classes-sidebar" id="ttMiniClassesSidebar">
+          <!-- 动态渲染当前教师所教各班的微型课表 -->
+        </aside>
+
+        <!-- 最右：被调动的表 + 调动课程表/调课通知按钮 -->
+        <aside class="tt-modified-log-sidebar">
+          <div class="tt-mod-header">被调动的表</div>
+          <div class="tt-mod-list" id="ttModifiedListContainer">
+            <!-- 动态显示被调动过的班级与老师名称 -->
+          </div>
+          <div class="tt-mod-footer">
+            <button type="button" class="tt-mod-btn" onclick="openModifiedHistoryModal('table')">调动课程表</button>
+            <button type="button" class="tt-mod-btn" onclick="openModifiedHistoryModal('notice')">调课通知</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 底部：课程暂放区 (还原图1/图2底部：排列、聚合、课程暂放区，可把课拖下来暂放) -->
+      <div class="tt-holding-zone-wrap"
+           ondragover="onHoldingZoneDragOver(event)"
+           ondrop="onHoldingZoneDrop(event)">
+        <div class="tt-holding-top-bar">
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="mini-action-btn" onclick="arrangeHoldingZone('row')">排列</button>
+            <button type="button" class="mini-action-btn" onclick="arrangeHoldingZone('group')">聚合</button>
+          </div>
+          <div class="tt-holding-title-pill">课程暂放区 <span id="ttHoldingCountLabel"></span></div>
+          <div style="font-size:11.5px;color:#64748b;">(可将上方课表中的课节拖放到此处暂存，或从此处拖回课表任意合适课时)</div>
+        </div>
+        <div class="tt-holding-cards-area" id="ttHoldingCardsArea">
+          <!-- 动态渲染暂放的课程卡片 (如图2底部的 历史 (S2X文)) -->
+        </div>
+      </div>
+
+      <!-- 最底部快捷键与说明状态栏 (还原图2底部说明栏) -->
+      <div class="tt-bottom-status-bar">
+        <span>说明：拖动课表进行调课，或单击选中课节再点击目标课时调动；双击课节可切换查看对应班级/教师课表。</span>
+        <span id="ttSelectedSlotStatusText" style="color:#1d4ed8;font-weight:600;"></span>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- 第6部分：汇出相关表格（100%还原上传PDF：科任课表、班级课表、科任任教节数表） -->
+    <!-- ================================================================== -->
+    <section id="tab-export" class="tab-panel">
+      <!-- 顶部工具栏：选择三大报表类型、学校名称、日期、目标筛选、批量点选列印、1键全印及汇出Excel -->
+      <div class="action-toolbar" style="justify-content:space-between;background:linear-gradient(180deg,#f8fafc,#e2e8f0);flex-wrap:wrap;gap:8px;">
+        <div class="toolbar-group">
+          <button type="button" class="tool-btn export-subtab-btn active" id="btnExpTypeTeacher" onclick="switchExportReportType('teacher_tt')">
+            👨‍🏫 1. 科任课表 (PDF样式)
+          </button>
+          <button type="button" class="tool-btn export-subtab-btn" id="btnExpTypeClass" onclick="switchExportReportType('class_tt')">
+            🏫 2. 班级课表 (PDF样式)
+          </button>
+          <button type="button" class="tool-btn export-subtab-btn" id="btnExpTypeSummary" onclick="switchExportReportType('teacher_summary')">
+            📊 3. 科任任教节数表 (PDF样式)
+          </button>
+        </div>
+
+        <div class="toolbar-group" id="exportTargetFilterWrap">
+          <label style="font-size:12px;font-weight:600;color:#1e293b;" id="exportTargetLabel">点选老师：</label>
+          <select id="selectExportTarget" class="toolbar-select" style="min-width:150px;font-weight:700;" onchange="onExportTargetChange(this.value)"></select>
+          <button type="button" class="tool-btn" onclick="stepExportTarget(-1)">⬅ 上一页</button>
+          <button type="button" class="tool-btn" onclick="stepExportTarget(1)">下一页 ➡</button>
+          <button type="button" class="tool-btn" id="btnOpenBatchSelectPrint" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700;" onclick="openBatchSelectPrintModal()">
+            ☑️ 批量点选列印 (<span id="exportSelectedCountBadge">单张</span>)
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <label style="font-size:12px;color:#334155;">校名：</label>
+          <input type="text" id="inputExportSchoolName" class="toolbar-input" style="width:135px;" value="安顺三民独立中学" oninput="onExportMetaChange()" />
+          <label style="font-size:12px;color:#334155;">左下角日期：</label>
+          <input type="text" id="inputExportDateStr" class="toolbar-input" style="width:88px;" value="9/1/2025" oninput="onExportMetaChange()" />
+        </div>
+
+        <div class="toolbar-group">
+          <button type="button" class="tool-btn tool-btn-primary" style="background:#1d4ed8;border-color:#1e40af;" onclick="printCurrentExportReport()" title="打印当前预览中的课表（单张或已批量勾选的特定教师/班级）">
+            🖨️ 列印已点选 / 存PDF
+          </button>
+          <button type="button" class="tool-btn tool-btn-primary" id="btnOneClickPrintAll" style="background:#7c3aed;border-color:#6d28d9;" onclick="oneClickPrintAllReport()" title="一键将全校所有科任老师或所有班级的课表全部连续列印（一页一表）">
+            ⚡ 1键全印
+          </button>
+          <button type="button" class="tool-btn" style="background:#ecfdf5;border-color:#6ee7b7;color:#065f46;font-weight:700;" onclick="exportCurrentReportToExcel()">
+            📥 汇出 Excel (.xls)
+          </button>
+        </div>
+      </div>
+
+      <!-- 快捷点选教师/班级条（方便年中特定老师调课后一键点选相关教师列印） -->
+      <div class="sub-banner" id="exportQuickPickStrip" style="background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:6px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <!-- 由 app.js 动态渲染：快速点选特定老师 / 本次被调动过的老师 / 批量勾选 -->
+      </div>
+
+      <!-- 辅助说明条 -->
+      <div class="sub-banner" style="background:#eff6ff;color:#1e3a8a;border-bottom:1px solid #bfdbfe;font-size:12px;">
+        <span id="exportHelperBannerText">
+          📄 当前预览：<strong>科任课表</strong>（严格依照上传 PDF 样式：顶栏校名与「教师姓名(总节数)」、大标题「课　　程　　表」、斜线表头「星期/时间」、全校下课与休息5分钟通栏、初高中错峰下课及左下角日期）。
+        </span>
+        <span style="color:#047857;font-weight:600;">💡 支持：单张点选列印、☑️ 批量点选特定老师列印（如年中调课涉及的老师）、⚡ 1键全印全校课表。</span>
+      </div>
+
+      <!-- 报表预览与打印画布 -->
+      <div class="export-preview-stage" id="exportPreviewContainer">
+        <!-- 由 app.js 动态渲染 PDF 1:1 样式的科任课表 / 班级课表 / 科任任教节数表 -->
+      </div>
+    </section>
+  </main>
+
+  <!-- 拖动/悬停调课时的实时跟随米黄色提示框 (还原图2 "会影响已锁定的李韦良。" / 冲堂 / 备课时间等提示) -->
+  <div id="ttFloatingHint" class="tt-floating-hint" style="display:none;"></div>
+
+  <!-- 通用模态框容器 -->
+  <div id="modalOverlay" class="modal-overlay" style="display:none;" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-dialog" id="modalDialog" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="modalTitle">设置</h3>
+        <button class="modal-close-btn" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- 吐司通知 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
